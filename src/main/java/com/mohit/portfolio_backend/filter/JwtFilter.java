@@ -1,26 +1,31 @@
 package com.mohit.portfolio_backend.filter;
 
-import com.mohit.portfolio_backend.service.CustomUserDetailsService;
-import com.mohit.portfolio_backend.utility.JwtUtil;
+import com.mohit.portfolio_backend.entity.User;
+import com.mohit.portfolio_backend.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
 public class JwtFilter extends OncePerRequestFilter {
 
-    private final JwtUtil jwtUtil;
-    private final CustomUserDetailsService userDetailsService;
+    private final JwtDecoder jwtDecoder;
+    private final UserRepository userRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -30,33 +35,60 @@ public class JwtFilter extends OncePerRequestFilter {
 
         final String authHeader = request.getHeader("Authorization");
 
-        String username = null;
-        String token = null;
-try {
-    // 1. Extract Token
-    if (authHeader != null && authHeader.startsWith("Bearer ")) {
-        token = authHeader.substring(7);
-        username = jwtUtil.extractUsername(token);
-    }
-
-    // 2. Authenticate if not already authenticated
-    if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-
-        UserDetails userDetails = userDetailsService.loadUserByUsername(username);
-
-        if (jwtUtil.validateToken(token, userDetails.getUsername())) {
-
-            UsernamePasswordAuthenticationToken authToken =
-                    new UsernamePasswordAuthenticationToken(
-                            userDetails, null, userDetails.getAuthorities());
-            authToken.setDetails(new org.springframework.security.web.authentication.WebAuthenticationDetailsSource().buildDetails(request));
-            SecurityContextHolder.getContext().setAuthentication(authToken);
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            try {
+                Jwt jwt = jwtDecoder.decode(authHeader.substring(7));
+                authenticateMappedUser(jwt);
+            } catch (JwtException | IllegalArgumentException exception) {
+                SecurityContextHolder.clearContext();
+            }
+        } else if (authHeader != null) {
+            SecurityContextHolder.clearContext();
         }
-    }
-} catch (Exception e) {
-    System.out.println("JWT Error : "+ e.getMessage());
-}
 
         chain.doFilter(request, response);
+    }
+
+    private void authenticateMappedUser(Jwt jwt) {
+        if (!"PORTFOLIO".equals(jwt.getClaims().get("application"))) {
+            return;
+        }
+
+        String subject = jwt.getSubject();
+        if (subject == null) {
+            return;
+        }
+
+        UUID centralSubject;
+        try {
+            centralSubject = UUID.fromString(subject);
+        } catch (IllegalArgumentException exception) {
+            return;
+        }
+        if (!centralSubject.toString().equals(subject)) {
+            return;
+        }
+
+        List<User> matchingUsers = userRepository.findAllByCentralSubject(centralSubject);
+        if (matchingUsers.size() != 1) {
+            return;
+        }
+
+        User user = matchingUsers.get(0);
+        if (!user.isEnabled()) {
+            return;
+        }
+
+        Object rolesClaim = jwt.getClaims().get("roles");
+        if (!(rolesClaim instanceof List<?> roles) || roles.stream().anyMatch(role -> !(role instanceof String))) {
+            return;
+        }
+
+        List<SimpleGrantedAuthority> authorities = roles.contains("PORTFOLIO_ADMIN")
+                ? List.of(new SimpleGrantedAuthority("PORTFOLIO_ADMIN"))
+                : List.of();
+        PortfolioPrincipal principal = new PortfolioPrincipal(user.getId(), centralSubject, user.getUsername());
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, authorities));
     }
 }
