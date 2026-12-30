@@ -1,0 +1,43 @@
+# Portfolio deployment and operations
+
+## Environments and variables
+
+| Setting | Local | Staging / production |
+| --- | --- | --- |
+| Profile | `SPRING_PROFILES_ACTIVE=dev` | Staging: `staging`; production: `prod` |
+| Listener | `PORT=8090` locally to avoid the LevelUp port | Platform `PORT` |
+| Database | Local PostgreSQL on port `5434`; see `.env.example` | Neon PostgreSQL over TLS; use pooled `-pooler` endpoint for runtime |
+| `SPRING_DATASOURCE_USERNAME/PASSWORD` | Disposable local credentials | Managed secret; least-privilege runtime DML user |
+| `AUTH_ISSUER`, `AUTH_JWKS_URI` | Local Central Auth configuration | Exact trusted HTTPS issuer/JWKS endpoint |
+| `AUTH_ALLOWED_AUDIENCES` | `PORTFOLIO,portfolio-admin-web` | Exact token audiences issued for Portfolio |
+| `APP_CORS_ALLOWED_ORIGINS` | Exact local frontend origins | Exact HTTPS frontend origins; wildcard patterns are rejected |
+| Pool settings | `DB_POOL_MAX_SIZE=10`, `DB_POOL_MIN_IDLE=2` | Tune to replica count and Neon connection quota |
+| `SPRING_FLYWAY_ENABLED` | `true` for disposable local DB | `false` on web instances; reviewed one-off migration step only |
+
+Never put production credentials, tokens or key material in `.env`, image layers, build arguments or Git. `.env.example` contains local-only placeholders. Use managed secrets. Production requests must enter through the Gateway; configure the Portfolio service as private where supported.
+
+## Postman
+
+Import `postman/portfolio-backend.postman_collection.json` and select one environment:
+
+- `postman/environments/dev.postman_environment.json` targets the local backend at `http://localhost:8090` and Central Auth at `http://localhost:8081`.
+- `postman/environments/prod.postman_environment.json` contains backend and Central Auth URL placeholders; replace them with the deployed HTTPS service URLs before use. If the backend is private, run Postman from an approved network that can reach it.
+
+Set `email` and `password`, then run **Login (Portfolio administrator)** to capture an access token. Central Auth does not provide public Portfolio signup; the account must already have `PORTFOLIO_ADMIN`. Public GET endpoints can be called without a token. Admin API requests use the captured token, and the collection includes an unauthenticated admin denial check. The contact submission creates a test record; deleting a contact is permanent. Do not export or commit populated credentials or tokens.
+
+## Migrations, recovery and probes
+
+Review and back up before each schema change. Run Flyway as an approved deployment job using the release migration set and a direct Neon connection/migration role; use `SPRING_FLYWAY_ENABLED=true` only in that job. The runtime role should not own the schema or have DDL privileges. Run migrations before deploying app replicas with `SPRING_FLYWAY_ENABLED=false`; `ddl-auto=validate` will fail startup on schema drift. Use `sslmode=require` and budget Hikari maximum connections across every replica.
+
+Probe `GET /actuator/health/readiness` and `/actuator/health/liveness`; health details are hidden. `/actuator/prometheus` requires `PORTFOLIO_ADMIN`; restrict scrapes to the monitoring network. Review request counts/status/latency, JVM and pool metrics, and alert on 401/403/5xx and database-pool saturation. Logs must not include authorization headers, JWTs, passwords, cookies, request bodies or query values.
+
+Neon backup retention/PITR depends on the selected plan. Before production, confirm the plan and perform a restore into a new non-production database, then validate Flyway and public/admin reads without touching the source database. Record recovery-point and recovery-time results; this drill has not been performed here.
+
+## Release checks and known risks
+
+- [ ] Record pre-release user/business row counts and ID ranges; apply reviewed additive migrations; confirm local `Long` user IDs/business data are unchanged.
+- [ ] Verify a mapped admin succeeds, a regular/unknown/disabled/unmapped subject fails closed, and direct backend access is blocked externally.
+- [ ] Test Central Auth token signature, issuer, expiry, Portfolio audience and `PORTFOLIO_ADMIN` role independently of Gateway; test CORS allowed and rejected origins.
+- [ ] Confirm Gateway routing, health, protected metrics, alerts, rollback compatibility and restore evidence.
+
+Portfolio has no user email field; production account mapping needs owner-verified identity evidence and manual conflict resolution. Existing business data must not be recreated. Never re-enable old password authentication as a rollback shortcut. Keep prior app artifacts only if their auth behavior and schema compatibility have been explicitly assessed; they may have insecure role behavior.

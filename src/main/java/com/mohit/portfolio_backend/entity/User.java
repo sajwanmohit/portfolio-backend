@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.util.UUID;
+
 @Entity
 @Table(name = "users")
 @Getter
@@ -19,4 +21,10 @@ public class User {
     private String password;
 
     private String role; // ADMIN
+
+    @Column(name = "central_subject")
+    private UUID centralSubject;
+
+    @Column(nullable = false)
+    private boolean enabled = true;
 }

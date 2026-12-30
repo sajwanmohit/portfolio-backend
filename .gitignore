@@ -16,6 +16,9 @@ Thumbs.db
 
 # Environment files
 .env
+*.pem
+*.key
+secrets/
 
 # Maven wrapper
 .mvn/wrapper/maven-wrapper.jar

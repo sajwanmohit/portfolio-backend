@@ -1,0 +1,324 @@
+{
+  "info": {
+    "_postman_id": "ca2a0b28-526d-42b6-a739-a5d3d5c280a1",
+    "name": "Portfolio Backend API",
+    "description": "Smoke tests for the Portfolio public and administrator APIs. Admin operations require a Central Auth token with application PORTFOLIO and role PORTFOLIO_ADMIN.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8090",
+      "type": "string"
+    },
+    {
+      "key": "centralAuthUrl",
+      "value": "http://localhost:8081",
+      "type": "string"
+    },
+    {
+      "key": "email",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "secret"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "secret"
+    },
+    {
+      "key": "projectId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "contactId",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Central Auth",
+      "item": [
+        {
+          "name": "Login (Portfolio administrator)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{email}}\",\"password\":\"{{password}}\",\"applicationCode\":\"PORTFOLIO\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{centralAuthUrl}}/api/v1/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Portfolio administrator login succeeds\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.application).to.eql(\"PORTFOLIO\");",
+                  "  pm.expect(body.roles).to.include(\"PORTFOLIO_ADMIN\");",
+                  "  pm.environment.set(\"accessToken\", body.accessToken);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "description": "Captures an app-scoped Portfolio admin token. Central Auth does not offer public Portfolio signup; use a provisioned administrator account."
+        },
+        {
+          "name": "Current Portfolio user",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{centralAuthUrl}}/api/v1/auth/me"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Public API",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Portfolio backend is healthy\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Public profile",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/public/profile"
+          },
+          "response": []
+        },
+        {
+          "name": "Public site settings",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/public/site-settings"
+          },
+          "response": []
+        },
+        {
+          "name": "Public projects",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/public/projects?page=0&size=10"
+          },
+          "response": []
+        },
+        {
+          "name": "Public project by ID",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/public/projects/{{projectId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Public skills",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/public/skills"
+          },
+          "response": []
+        },
+        {
+          "name": "Submit contact message",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Test\",\n  \"email\": \"postman@example.com\",\n  \"company\": \"Example\",\n  \"message\": \"Postman API smoke test; safe to delete.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/public/contacts"
+          },
+          "description": "Creates a contact record; submit only when you intend to create test data."
+        }
+      ]
+    },
+    {
+      "name": "Admin API (PORTFOLIO_ADMIN required)",
+      "item": [
+        {
+          "name": "Admin profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/profile"
+          },
+          "response": []
+        },
+        {
+          "name": "Admin projects",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/projects?page=0&size=10"
+          },
+          "response": []
+        },
+        {
+          "name": "Admin skills",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/skills?page=0&size=10"
+          },
+          "response": []
+        },
+        {
+          "name": "Admin skill categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/skill-categories"
+          },
+          "response": []
+        },
+        {
+          "name": "Admin contacts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/contacts?page=0&size=10"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete admin contact by ID",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/contacts/{{contactId}}"
+          },
+          "description": "Destructive: permanently deletes the selected contact record."
+        },
+        {
+          "name": "Reject admin request without authentication",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/profile"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Admin API rejects missing credentials\", function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    }
+  ]
+}
