@@ -16,6 +16,15 @@
 
 Never put production credentials, tokens or key material in `.env`, image layers, build arguments or Git. `.env.example` contains local-only placeholders. Use managed secrets. Production requests must enter through the Gateway; configure the Portfolio service as private where supported.
 
+## Postman
+
+Import `postman/portfolio-backend.postman_collection.json` and select one environment:
+
+- `postman/environments/dev.postman_environment.json` targets the local backend at `http://localhost:8090` and Central Auth at `http://localhost:8081`.
+- `postman/environments/prod.postman_environment.json` contains backend and Central Auth URL placeholders; replace them with the deployed HTTPS service URLs before use. If the backend is private, run Postman from an approved network that can reach it.
+
+Set `email` and `password`, then run **Login (Portfolio administrator)** to capture an access token. Central Auth does not provide public Portfolio signup; the account must already have `PORTFOLIO_ADMIN`. Public GET endpoints can be called without a token. Admin API requests use the captured token, and the collection includes an unauthenticated admin denial check. The contact submission creates a test record; deleting a contact is permanent. Do not export or commit populated credentials or tokens.
+
 ## Migrations, recovery and probes
 
 Review and back up before each schema change. Run Flyway as an approved deployment job using the release migration set and a direct Neon connection/migration role; use `SPRING_FLYWAY_ENABLED=true` only in that job. The runtime role should not own the schema or have DDL privileges. Run migrations before deploying app replicas with `SPRING_FLYWAY_ENABLED=false`; `ddl-auto=validate` will fail startup on schema drift. Use `sslmode=require` and budget Hikari maximum connections across every replica.
