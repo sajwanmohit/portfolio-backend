@@ -33,6 +33,8 @@ public class SecurityConfig {
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+                        .requestMatchers("/actuator/prometheus").hasAuthority("PORTFOLIO_ADMIN")
                         .requestMatchers(HttpMethod.GET,
                                 "/api/public/profile",
                                 "/api/public/projects", "/api/public/projects/**",
