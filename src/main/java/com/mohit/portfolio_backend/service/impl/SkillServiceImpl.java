@@ -1,3 +1,4 @@
+
 package com.mohit.portfolio_backend.service.impl;
 
 import com.mohit.portfolio_backend.dto.SkillRequest;
@@ -9,6 +10,7 @@ import com.mohit.portfolio_backend.repository.SkillCategoryRepository;
 import com.mohit.portfolio_backend.repository.SkillRepository;
 import com.mohit.portfolio_backend.service.SkillService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -17,6 +19,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class SkillServiceImpl implements SkillService {
@@ -26,47 +29,77 @@ public class SkillServiceImpl implements SkillService {
 
     @Override
     public SkillResponse create(SkillRequest request) {
+
+        log.info("Creating new skill");
+
         SkillCategory category = categoryRepository.findById(request.getCategoryId())
                 .orElseThrow(() -> new RuntimeException("Category not found"));
 
-        Skill skill = SkillMapper.toEntity(request,category);
+        Skill skill = SkillMapper.toEntity(request, category);
 
-        return SkillMapper.toResponse(skillRepository.save(skill));
+        Skill savedSkill = skillRepository.save(skill);
+
+        log.info("Skill created successfully with id: {}", savedSkill.getId());
+
+        return SkillMapper.toResponse(savedSkill);
     }
 
     @Override
     public SkillResponse update(Long id, SkillRequest request) {
+
+        log.info("Updating skill with id: {}", id);
+
         Skill skill = skillRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Skill not found"));
 
         SkillCategory category = categoryRepository.findById(request.getCategoryId())
                 .orElseThrow(() -> new RuntimeException("Category not found"));
 
-        SkillMapper.updateEntity(skill,request,category);
+        SkillMapper.updateEntity(skill, request, category);
 
-        return SkillMapper.toResponse(skillRepository.save(skill));
+        Skill updatedSkill = skillRepository.save(skill);
+
+        log.info("Skill updated successfully with id: {}", id);
+
+        return SkillMapper.toResponse(updatedSkill);
     }
 
     @Override
     public void delete(Long id) {
+
+        log.info("Deleting skill with id: {}", id);
+
         skillRepository.deleteById(id);
+
+        log.info("Skill deleted successfully with id: {}", id);
     }
 
     @Override
     public List<SkillResponse> getAll() {
 
+        log.info("Fetching all skills");
 
-        return skillRepository.findAll()
+        List<SkillResponse> skills = skillRepository.findAll()
                 .stream()
                 .map(SkillMapper::toResponse).toList();
+
+        log.info("Successfully fetched {} skills", skills.size());
+
+        return skills;
     }
 
     @Override
     public Page<SkillResponse> getAll(int page, int size) {
 
+        log.info("Fetching skills with pagination. Page: {}, Size: {}", page, size);
+
         Pageable pageable = PageRequest.of(page, size, Sort.by("id").descending());
 
-        return skillRepository.findAll(pageable)
+        Page<SkillResponse> skills = skillRepository.findAll(pageable)
                 .map(SkillMapper::toResponse);
+
+        log.info("Successfully fetched skills. Total records: {}", skills.getTotalElements());
+
+        return skills;
     }
 }
