@@ -11,10 +11,14 @@
 | `AUTH_ISSUER`, `AUTH_JWKS_URI` | Local Central Auth configuration | Exact trusted HTTPS issuer/JWKS endpoint |
 | `AUTH_ALLOWED_AUDIENCES` | `PORTFOLIO,portfolio-admin-web` | Exact token audiences issued for Portfolio |
 | `APP_CORS_ALLOWED_ORIGINS` | Exact local frontend origins | Exact HTTPS frontend origins; wildcard patterns are rejected |
+| `REDIS_URL` | Local Valkey | Shared Redis/Valkey URL for assertion replay protection |
+| `SERVICE_ASSERTION_REQUIRED` | `false` | `true` after Gateway signing and verifier rollout |
+| `GATEWAY_ASSERTION_PUBLIC_KEYS` | Unset | Trusted Gateway `kid=base64(X.509 public-key DER)` entries |
+| `SERVICE_ASSERTION_MAXIMUM_LIFETIME`, `SERVICE_ASSERTION_CLOCK_SKEW`, `SERVICE_ASSERTION_MAXIMUM_BODY_BYTES` | `PT15S`, `PT2S`, `10485760` | Keep aligned with Gateway and verifier configuration |
 | Pool settings | `DB_POOL_MAX_SIZE=10`, `DB_POOL_MIN_IDLE=2` | Tune to replica count and Neon connection quota |
 | `SPRING_FLYWAY_ENABLED` | `true` for disposable local DB | `false` on web instances; reviewed one-off migration step only |
 
-Never put production credentials, tokens or key material in `.env`, image layers, build arguments or Git. `.env.example` contains local-only placeholders. Use managed secrets. Production requests must enter through the Gateway; configure the Portfolio service as private where supported.
+Never put production credentials, tokens or key material in `.env`, image layers, build arguments or Git. `.env.example` contains local-only placeholders. Use managed secrets. Portfolio remains a public-ingress Free Render Web Service; its `/api/**` endpoints require a valid one-time Gateway assertion in addition to the existing user JWT and authorization rules. This is application-level caller authentication, not private networking.
 
 ## Postman
 
@@ -36,7 +40,7 @@ Neon backup retention/PITR depends on the selected plan. Before production, conf
 ## Release checks and known risks
 
 - [ ] Record pre-release user/business row counts and ID ranges; apply reviewed additive migrations; confirm local `Long` user IDs/business data are unchanged.
-- [ ] Verify a mapped admin succeeds, a regular/unknown/disabled/unmapped subject fails closed, and direct backend access is blocked externally.
+- [ ] Verify a mapped admin succeeds, a regular/unknown/disabled/unmapped subject fails closed, and direct `/api/**` requests without a valid one-time Gateway assertion are denied.
 - [ ] Test Central Auth token signature, issuer, expiry, Portfolio audience and `PORTFOLIO_ADMIN` role independently of Gateway; test CORS allowed and rejected origins.
 - [ ] Confirm Gateway routing, health, protected metrics, alerts, rollback compatibility and restore evidence.
 
