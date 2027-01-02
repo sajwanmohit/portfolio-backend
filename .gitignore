@@ -16,8 +16,15 @@ Thumbs.db
 
 # Environment files
 .env
+.env.local
+.env.*.local
 *.pem
 *.key
+*.pk8
+*.pkcs8
+*.p8
+*.private
+.keys/
 secrets/
 
 # Maven wrapper
