@@ -36,10 +36,10 @@ public class CorsConfig {
 
         config.setAllowedOrigins(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Request-Id", "X-Correlation-ID"));
+        config.setAllowedHeaders(List.of(
+                "Authorization", "Cache-Control", "Content-Type", "X-Request-Id", "X-Correlation-ID"));
         config.setAllowCredentials(true);
         config.setExposedHeaders(List.of("X-Request-Id", "X-Correlation-ID"));
-        config.setExposedHeaders(List.of("X-Request-Id"));
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);

@@ -1,6 +1,8 @@
 package com.mohit.portfolio_backend.security;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.nimbusds.jose.JOSEObjectType;
@@ -42,8 +44,15 @@ class ServiceAssertionVerifierTest {
         replayStore = new MemoryReplayStore();
         String publicKey = Base64.getEncoder().encodeToString(keyPair.getPublic().getEncoded());
         verifier = new ServiceAssertionVerifier(
-                AUDIENCE, ISSUER, "test-key=" + publicKey, Duration.ofSeconds(15),
+                AUDIENCE, ISSUER, "test-key=" + publicKey, true, Duration.ofSeconds(15),
                 Duration.ofSeconds(2), replayStore);
+    }
+
+    @Test
+    void refusesRequiredAssertionEnforcementWithoutTrustedGatewayKeys() {
+        assertThrows(IllegalStateException.class, () -> new ServiceAssertionVerifier(
+                AUDIENCE, ISSUER, "", true, Duration.ofSeconds(15),
+                Duration.ofSeconds(2), replayStore));
     }
 
     @Test
@@ -90,6 +99,41 @@ class ServiceAssertionVerifierTest {
 
         org.junit.jupiter.api.Assertions.assertEquals(401, response.getStatus());
         assertFalse(reachedController.get());
+    }
+
+    @Test
+    void returnsServiceUnavailableWhenReplayProtectionIsUnavailable() throws Exception {
+        ServiceAssertionReplayStore unavailableStore = new ServiceAssertionReplayStore() {
+            @Override
+            public boolean register(String tokenId, String issuer, String audience, Duration ttl) {
+                return true;
+            }
+
+            @Override
+            public boolean consume(String tokenId, String issuer, String audience) {
+                throw new ReplayProtectionUnavailableException(new IllegalStateException("Redis unavailable"));
+            }
+        };
+        String publicKey = Base64.getEncoder().encodeToString(keyPair.getPublic().getEncoded());
+        ServiceAssertionVerifier verifier = new ServiceAssertionVerifier(
+                AUDIENCE, ISSUER, "test-key=" + publicKey, true, Duration.ofSeconds(15),
+                Duration.ofSeconds(2), unavailableStore);
+        String token = token(UUID.randomUUID().toString(), keyPair);
+        MockHttpServletRequest request = request();
+        request.setContent(BODY);
+        request.addHeader("X-Service-Assertion", token);
+
+        org.springframework.beans.factory.ObjectProvider<ServiceAssertionVerifier> verifierProvider =
+                org.mockito.Mockito.mock(org.springframework.beans.factory.ObjectProvider.class);
+        org.mockito.Mockito.when(verifierProvider.getIfAvailable()).thenReturn(verifier);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        new ServiceAssertionFilter(verifierProvider, true, 1024)
+                .doFilter(request, response, (servletRequest, servletResponse) -> {
+                    throw new AssertionError("The request must fail closed when replay protection is unavailable");
+                });
+
+        assertEquals(503, response.getStatus());
     }
 
     private static MockHttpServletRequest request() {

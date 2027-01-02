@@ -34,6 +34,7 @@ public class ServiceAssertionVerifier {
             @Value("${service.assertion.audience:portfolio-backend}") String audience,
             @Value("${service.assertion.gateway-issuer:api-gateway}") String issuer,
             @Value("${service.assertion.gateway-public-keys:}") String encodedKeys,
+            @Value("${service.assertion.required:false}") boolean assertionRequired,
             @Value("${service.assertion.maximum-lifetime:PT15S}") Duration maximumLifetime,
             @Value("${service.assertion.clock-skew:PT2S}") Duration clockSkew,
             ServiceAssertionReplayStore replayStore) {
@@ -43,6 +44,10 @@ public class ServiceAssertionVerifier {
         this.maximumLifetime = maximumLifetime;
         this.clockSkew = clockSkew;
         this.replayStore = replayStore;
+        if (assertionRequired && trustedKeys.isEmpty()) {
+            throw new IllegalStateException(
+                    "Gateway assertion public keys are required when service assertion enforcement is enabled");
+        }
         if (maximumLifetime.isNegative() || maximumLifetime.isZero()
                 || maximumLifetime.compareTo(Duration.ofSeconds(30)) > 0
                 || clockSkew.isNegative() || clockSkew.compareTo(Duration.ofSeconds(5)) > 0) {
